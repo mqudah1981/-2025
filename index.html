@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>برنامج تعزيز الطلاب - الصف</title>
+  <style>
+    :root{
+      --accent:#8C001A;
+      --gold:#D4A017;
+      --dark:#1A1A1A;
+      --frame-bg: rgba(0,0,0,0.6);
+    }
+
+    *{box-sizing:border-box;font-family:"Tajawal", Arial}
+
+    body{
+      margin:0;
+      color:#fff;
+      /* خلفية رسمية مستوحاة من كأس العرب */
+      background: linear-gradient(180deg, rgba(12,12,12,0.65), rgba(12,12,12,0.6)), url('https://upload.wikimedia.org/wikipedia/ar/3/34/FIFA_Arab_Cup_Qatar_2021_Official_Poster.jpg') center/cover no-repeat fixed;
+      min-height:100vh;
+      text-shadow:0 2px 3px rgba(0,0,0,0.6);
+      padding:28px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .frame{
+      width:100%;
+      max-width:620px;
+      border-radius:20px;
+      background:var(--frame-bg);
+      border:6px solid rgba(212,160,23,0.95); /* إطار ذهبي */
+      padding:26px;
+      box-shadow:0 10px 40px rgba(0,0,0,0.6), 0 0 30px rgba(140,0,26,0.08);
+      backdrop-filter: blur(6px);
+    }
+
+    header{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#6b0b14);display:flex;align-items:center;justify-content:center;font-weight:900}
+    h1{margin:0;font-size:22px;color:var(--gold);font-weight:900}
+    p.lead{margin:4px 0 0 0;color:#f3e8c9;font-size:13px}
+
+    #teams{
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:12px;
+      margin-top:8px;
+    }
+
+    .team-btn{
+      color:#fff;
+      padding:18px;
+      border-radius:12px;
+      font-size:16px;
+      font-weight:800;
+      border:2px solid rgba(255,255,255,0.12);
+      cursor:pointer;
+      transition:transform .08s ease, box-shadow .12s ease;
+      box-shadow:0 6px 18px rgba(0,0,0,0.45);
+      text-align:center;
+    }
+
+    .team-btn:active{transform:scale(.96)}
+
+    .controls{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:16px}
+    button.action{font-size:15px;padding:10px 14px;border-radius:10px;border:0;cursor:pointer;color:#fff;font-weight:800}
+
+    #winners{
+      margin-top:18px;
+      font-size:18px;
+      font-weight:900;
+      color:var(--gold);
+      background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.15));
+      padding:14px;
+      border-radius:12px;
+      line-height:1.6;
+      display:none;
+      box-shadow:0 8px 24px rgba(0,0,0,0.6);
+    }
+
+    .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-weight:900}
+
+    @media(max-width:720px){#teams{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:440px){#teams{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <header>
+      <div class="logo">QA</div>
+      <div>
+        <h1>برنامج تعزيز الطلاب — كأس العرب 2025</h1>
+        <p class="lead">انقر على كل مجموعة لإضافة نقطة — الحد الأقصى 4 نقاط لكل مجموعة</p>
+      </div>
+    </header>
+
+    <main>
+      <div id="teams" aria-live="polite"></div>
+
+      <div class="controls">
+        <button onclick="resetScores()" class="action" style="background:#b91c1c">إعادة الضبط</button>
+        <button onclick="showWinners()" class="action" style="background:#128C48">عرض المراكز (🏆)</button>
+      </div>
+
+      <div id="winners" role="status" aria-atomic="true"></div>
+    </main>
+  </div>
+
+<script>
+  // إعداد البرنامج
+  const teamCount = 6;
+  const maxScore = 4;
+  let scores = Array(teamCount).fill(0);
+
+  const groupFlags = [
+    "url('https://flagcdn.com/w320/qa.png')",
+    "url('https://flagcdn.com/w320/jo.png')",
+    "url('https://flagcdn.com/w320/iq.png')",
+    "url('https://flagcdn.com/w320/eg.png')",
+    "url('https://flagcdn.com/w320/sy.png')",
+    "url('https://flagcdn.com/w320/ps.png')"
+  ];
+
+  const container = document.getElementById('teams');
+  const winnersEl = document.getElementById('winners');
+
+  function renderTeams(){
+    container.innerHTML = '';
+    for(let i=0;i<teamCount;i++){
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'flex';
+      wrapper.style.flexDirection = 'column';
+      wrapper.style.alignItems = 'center';
+
+      // اسم/رقم المجموعة فوق العلم (خارج الزر)
+      const label = document.createElement('div');
+      label.textContent = `مجموعة ${i+1}`;
+      label.style.background = 'rgba(0,0,0,0.55)';
+      label.style.padding = '6px 10px';
+      label.style.borderRadius = '8px';
+      label.style.marginBottom = '8px';
+      label.style.fontSize = '15px';
+      label.style.fontWeight = '800';
+      label.style.color = '#fff';
+
+      const btn = document.createElement('button');
+      btn.className = 'team-btn';
+      btn.style.width = '100%';
+      btn.style.height = '88px';
+      btn.style.backgroundImage = groupFlags[i];
+      btn.style.backgroundSize = 'cover';
+      btn.style.backgroundPosition = 'center';
+      btn.style.color = '#fff';
+      btn.style.textShadow = '0 2px 4px rgba(0,0,0,0.8)';
+      // محتوى الزر فارغ لأننا نريد العلم فقط داخل الزر
+      btn.innerHTML = '';
+      btn.onclick = () => addPoint(i);
+      btn.setAttribute('aria-label', `المجموعة ${i+1}، نقاط ${scores[i]}`);
+
+      const scoreBadge = document.createElement('div');
+      scoreBadge.className = 'badge';
+      scoreBadge.style.marginTop = '8px';
+      scoreBadge.style.background = 'rgba(0,0,0,0.55)';
+      scoreBadge.style.border = '2px solid #fff';
+      scoreBadge.style.padding = '6px 12px';
+      scoreBadge.style.borderRadius = '999px';
+      scoreBadge.style.fontWeight = '900';
+      scoreBadge.style.color = '#fff';
+      scoreBadge.textContent = scores[i];
+
+      const removeBtn = document.createElement('button');
+      removeBtn.textContent = '−';
+      removeBtn.style.marginTop = '8px';
+      removeBtn.style.width = '34px';
+      removeBtn.style.height = '34px';
+      removeBtn.style.fontSize = '20px';
+      removeBtn.style.fontWeight = '900';
+      removeBtn.style.borderRadius = '50%';
+      removeBtn.style.border = '0';
+      removeBtn.style.cursor = 'pointer';
+      removeBtn.style.background = '#7a0a0a';
+      removeBtn.style.color = '#fff';
+      removeBtn.onclick = () => removePoint(i);
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(btn);
+      wrapper.appendChild(scoreBadge);
+      wrapper.appendChild(removeBtn);
+      container.appendChild(wrapper);
+    }
+  }
+
+  function addPoint(index){
+    if(scores[index] < maxScore){ scores[index]++; }
+    renderTeams();
+    winnersEl.style.display = 'none';
+  }
+
+  function removePoint(index){
+    if(scores[index] > 0){ scores[index]--; }
+    renderTeams();
+    winnersEl.style.display = 'none';
+  }
+
+  function showWinners(){
+    // ترتيب الفرز
+    const ranked = scores.map((s,i)=>({team:i+1,score:s}))
+      .sort((a,b)=>b.score - a.score || a.team - b.team);
+
+    const first = ranked[0] || {team:'-',score:0};
+    const second = ranked[1] || {team:'-',score:0};
+    const third = ranked[2] || {team:'-',score:0};
+
+    winnersEl.innerHTML = `
+      <div style="font-size:20px;margin-bottom:8px;">🏆 نتائج المراكز</div>
+      <div>🥇 المركز الأول: <strong style="color:#FFD700">مجموعة ${first.team}</strong> — ${first.score} نقاط</div>
+      <div>🥈 المركز الثاني: <strong style="color:#C0C0C0">مجموعة ${second.team}</strong> — ${second.score} نقاط</div>
+      <div>🥉 المركز الثالث: <strong style="color:#CD7F32">مجموعة ${third.team}</strong> — ${third.score} نقاط</div>
+    `;
+
+    winnersEl.style.display = 'block';
+  }
+
+  function resetScores(){
+    scores = Array(teamCount).fill(0);
+    renderTeams();
+    winnersEl.style.display = 'none';
+  }
+
+  // بدء التشغيل
+  renderTeams();
+</script>
+  <div style="margin-top:20px; font-size:20px; color:#f5e9c9; text-align:center; direction:rtl; font-weight:700;">
+    إعداد المعلمة: تسنيم هاني
+  </div>
+</body>
+</html>
